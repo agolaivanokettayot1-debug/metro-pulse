@@ -3,6 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,16 +19,25 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: Initialize Bubblewrap TWA project
+      - name: Verify live manifest
         run: |
-          npx @bubblewrap/cli init --manifest=https://agolaivanokettayot1-debug.github.io/metro-pulse/manifest.json --directory=./twa --yes
+          curl -fsSL https://agolaivanokettayot1-debug.github.io/metro-pulse/manifest.json | head -n 20
+
+      - name: Install Bubblewrap and init TWA
+        env:
+          CI: "true"
+        run: |
+          npm install -g @bubblewrap/cli
+          yes | bubblewrap init --manifest=https://agolaivanokettayot1-debug.github.io/metro-pulse/manifest.json --directory=./twa
 
       - name: Build debug APK
         run: |
           cd twa
-          ./gradlew assembleDebug
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: metro-pulse-debug-apk
           path: twa/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

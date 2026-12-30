@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#000000" />
+  <title>Metro Pulse</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #141414;
+      --surface-2: #1f1f1f;
+      --text: #ffffff;
+      --muted: #9e9e9e;
+      --accent: #0078d7;
+      --border: #262626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      height: 100%;
+      overflow: hidden;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      padding: 20px 18px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 300;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+    .btn:active { opacity: 0.85; }
+    .tabs {
+      display: flex;
+      gap: 22px;
+      padding: 0 18px 10px;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 600;
+      text-transform: lowercase;
+      padding: 6px 0;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab.active {
+      color: var(--text);
+      border-bottom: 2px solid var(--accent);
+    }
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px 24px;
+    }
+    .empty {
+      margin-top: 22vh;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty h2 {
+      font-weight: 300;
+      font-size: 22px;
+      color: var(--text);
+      margin: 0 0 8px;
+    }
+    .track {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .track.playing { background: var(--surface); border-left: 3px solid var(--accent); }
+    .track-title { font-size: 15px; font-weight: 600; }
+    .track-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .player {
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+    }
+    .now {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .now-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .now-artist { font-size: 12px; color: var(--muted); }
+    .controls { display: flex; gap: 10px; }
+    .ctrl {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 0;
+      width: 42px;
+      height: 38px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .ctrl.primary { background: var(--accent); }
+    .seek-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      height: 4px;
+    }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1 class="title">Metro Pulse</h1>
+      <label class="btn" for="picker">Add music</label>
+      <input id="picker" type="file" accept="audio/*" multiple />
+    </header>
+
+    <nav class="tabs" aria-label="Library sections">
+      <button class="tab active" data-tab="songs">songs</button>
+      <button class="tab" data-tab="artists">artists</button>
+      <button class="tab" data-tab="albums">albums</button>
+    </nav>
+
+    <main id="view"></main>
+
+    <section class="player" aria-label="Now playing">
+      <div class="now">
+        <div style="min-width:0">
+          <div id="nowTitle" class="now-title">Nothing playing</div>
+          <div id="nowArtist" class="now-artist">Pick local audio files to start</div>
+        </div>
+        <div class="controls">
+          <button id="prevBtn" class="ctrl" aria-label="Previous">⏮</button>
+          <button id="playBtn" class="ctrl primary" aria-label="Play or pause">▶</button>
+          <button id="nextBtn" class="ctrl" aria-label="Next">⏭</button>
+        </div>
+      </div>
+      <div class="seek-row">
+        <span id="curTime">0:00</span>
+        <input id="seek" type="range" min="0" max="100" value="0" step="0.1" />
+        <span id="durTime">0:00</span>
+      </div>
+    </section>
+  </div>
+
+  <audio id="audio"></audio>
+
+  <script>
+    const picker = document.getElementById("picker");
+    const view = document.getElementById("view");
+    const audio = document.getElementById("audio");
+    const playBtn = document.getElementById("playBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const seek = document.getElementById("seek");
+    const curTime = document.getElementById("curTime");
+    const durTime = document.getElementById("durTime");
+    const nowTitle = document.getElementById("nowTitle");
+    const nowArtist = document.getElementById("nowArtist");
+    const tabs = [...document.querySelectorAll(".tab")];
+
+    let tracks = [];
+    let currentIndex = -1;
+    let activeTab = "songs";
+
+    const fmt = (s) => {
+      if (!Number.isFinite(s) || s < 0) return "0:00";
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60).toString().padStart(2, "0");
+      return `${m}:${sec}`;
+    };
+
+    const parseName = (filename) => {
+      const clean = filename.replace(/\.[^/.]+$/, "").replace(/[_]+/g, " ").trim();
+      const parts = clean.split(" - ");
+      if (parts.length >= 2) {
+        return { artist: parts[0].trim(), title: parts.slice(1).join(" - ").trim() };
+      }
+      return { artist: "Unknown artist", title: clean || "Untitled" };
+    };
+
+    function updateMediaSession() {
+      if (!("mediaSession" in navigator) || currentIndex < 0) return;
+      const t = tracks[currentIndex];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: t.title,
+        artist: t.artist,
+        album: t.album,
+        artwork: [{ src: "1798648391996.jpg", sizes: "512x512", type: "image/jpeg" }]
+      });
+      navigator.mediaSession.setActionHandler("play", () => audio.play());
+      navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
+      navigator.mediaSession.setActionHandler("nexttrack", playNext);
+    }
+
+    function playTrack(idx) {
+      if (idx < 0 || idx >= tracks.length) return;
+      currentIndex = idx;
+      const t = tracks[idx];
+      audio.src = t.url;
+      audio.play().catch(() => {});
+      nowTitle.textContent = t.title;
+      nowArtist.textContent = t.artist;
+      updateMediaSession();
+      render();
+    }
+
+    function togglePlay() {
+      if (currentIndex < 0 && tracks.length) return playTrack(0);
+      if (audio.paused) audio.play().catch(() => {});
+      else audio.pause();
+    }
+
+    function playPrev() {
+      if (!tracks.length) return;
+      playTrack((currentIndex - 1 + tracks.length) % tracks.length);
+    }
+
+    function playNext() {
+      if (!tracks.length) return;
+      playTrack((currentIndex + 1) % tracks.length);
+    }
+
+    function render() {
+      if (!tracks.length) {
+        view.innerHTML = `
+          <div class="empty">
+            <h2>Your collection is empty</h2>
+            <p>Tap <strong>Add music</strong> to load MP3, FLAC, M4A, or WAV files from your phone.</p>
+          </div>`;
+        return;
+      }
+
+      if (activeTab === "songs") {
+        view.innerHTML = tracks.map((t, i) => `
+          <div class="track ${i === currentIndex ? "playing" : ""}" data-idx="${i}">
+            <div>
+              <div class="track-title">${t.title}</div>
+              <div class="track-sub">${t.artist}</div>
+            </div>
+            <div class="track-sub">${i === currentIndex && !audio.paused ? "▶" : ""}</div>
+          </div>
+        `).join("");
+        view.querySelectorAll(".track").forEach((el) => {
+          el.addEventListener("click", () => playTrack(Number(el.dataset.idx)));
+        });
+        return;
+      }
+
+      const key = activeTab === "artists" ? "artist" : "album";
+      const groups = new Map();
+      tracks.forEach((t, i) => {
+        const k = t[key];
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(i);
+      });
+
+      view.innerHTML = [...groups.entries()].map(([name, indices]) => `
+        <div class="track" data-first="${indices[0]}">
+          <div>
+            <div class="track-title">${name}</div>
+            <div class="track-sub">${indices.length} ${indices.length === 1 ? "song" : "songs"}</div>
+          </div>
+        </div>
+      `).join("");
+      view.querySelectorAll(".track").forEach((el) => {
+        el.addEventListener("click", () => playTrack(Number(el.dataset.first)));
+      });
+    }
+
+    picker.addEventListener("change", (e) => {
+      const files = [...e.target.files];
+      if (!files.length) return;
+      const added = files.map((file) => {
+        const meta = parseName(file.name);
+        return {
+          title: meta.title,
+          artist: meta.artist,
+          album: meta.artist,
+          url: URL.createObjectURL(file)
+        };
+      });
+      tracks = tracks.concat(added);
+      if (currentIndex < 0) playTrack(0);
+      else render();
+    });
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        tabs.forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        activeTab = tab.dataset.tab;
+        render();
+      });
+    });
+
+    playBtn.addEventListener("click", togglePlay);
+    prevBtn.addEventListener("click", playPrev);
+    nextBtn.addEventListener("click", playNext);
+
+    audio.addEventListener("play", () => { playBtn.textContent = "❚❚"; render(); });
+    audio.addEventListener("pause", () => { playBtn.textContent = "▶"; render(); });
+    audio.addEventListener("ended", playNext);
+    audio.addEventListener("timeupdate", () => {
+      curTime.textContent = fmt(audio.currentTime);
+      if (audio.duration) {
+        seek.value = (audio.currentTime / audio.duration) * 100;
+      }
+    });
+    audio.addEventListener("loadedmetadata", () => {
+      durTime.textContent = fmt(audio.duration);
+    });
+    seek.addEventListener("input", () => {
+      if (audio.duration) {
+        audio.currentTime = (Number(seek.value) / 100) * audio.duration;
+      }
+    });
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+
+    render();
+  </script>
+</body>
+</html>
